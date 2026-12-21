@@ -63,10 +63,16 @@ fresh; ( cd "$WORK/repo" && echo x >> README.md && git add -A && git -c user.ema
 out=$(gate --commits HEAD); rc=$?
 [[ $rc -ne 0 && "$out" == *"message/identity"* && "$out" != *"$MAIL"* ]] && ok "a personal mail address as author fails" || nope "author mail" "$out"
 
-DUTCH="Dit is ""een test en het ""wordt niet naar deze map gestuurd."
+DUTCH="Dit is e""en test en h""et wo""rdt ni""et na""ar de""ze map gestuurd."
 fresh; printf '%s\n' "$DUTCH" > "$WORK/repo/docs.md"; git -C "$WORK/repo" add -A
 out=$(gate); rc=$?
 [[ $rc -ne 0 && "$out" == *"dutch"*"docs.md"* ]] && ok "Dutch prose in markdown fails" || nope "dutch" "$out"
+fresh; printf '// %s\n' "$DUTCH" > "$WORK/repo/main.ts"; git -C "$WORK/repo" add -A
+out=$(gate); rc=$?
+[[ $rc -ne 0 && "$out" == *"dutch"*"main.ts"* ]] && ok "a Dutch code comment fails too" || nope "dutch code" "$out"
+fresh; echo x >> "$WORK/repo/README.md"; commit "$DUTCH"
+out=$(gate --commits HEAD); rc=$?
+[[ $rc -ne 0 && "$out" == *"commit"*"message"*"Dutch"* ]] && ok "a Dutch commit message fails" || nope "dutch message" "$out"
 
 fresh; printf 'PNG\0\0\1binary' > "$WORK/repo/logo.png"; git -C "$WORK/repo" add -A
 out=$(gate); rc=$?

@@ -94,9 +94,11 @@ done < <(files)
 names=$(files | tr '\0' '\n')
 while IFS= read -r f; do report "denylist" "a file name: $f"; done < <(grep -iE "$deny" <<<"$names" || true)
 
-# 3. Dutch prose in markdown; five stopwords filter out a stray identifier.
+# 3. Dutch in any text file (docs, code comments, UI strings); five stopwords
+# filter out a stray identifier. This gate lists the words, so it is exempt.
 while IFS= read -r -d '' f; do
-  [[ "$f" == *.md ]] || continue
+  [[ "$f" == "$SELF" ]] && continue
+  show "$f" 2>/dev/null | grep -qI . || continue
   hits=$(show "$f" 2>/dev/null | grep -oiE "$dutch" | wc -l | tr -d ' ' || true)
   [[ "$hits" -ge 5 ]] && report "dutch   " "$f ($hits Dutch stopwords)"
 done < <(files)
@@ -113,6 +115,8 @@ for c in "${commits[@]+"${commits[@]}"}"; do
   meta=$(git show -s --format='%an <%ae>%n%cn <%ce>%n%B' "$c")
   scan "private " "$generic" "commit $short message/identity" <<<"$meta"
   scan "denylist" "$deny" "commit $short message/identity" <<<"$meta"
+  words=$(git show -s --format=%B "$c" | grep -oiE "$dutch" | wc -l | tr -d ' ' || true)
+  [[ "$words" -ge 3 ]] && report "dutch   " "commit $short message ($words Dutch stopwords)"
   # One "file<TAB>added line" per line, so a finding can name the file. The
   # prefix settings are pinned: a user's diff.noprefix would break the parse.
   added=$(git -c diff.noprefix=false -c diff.mnemonicPrefix=false -c core.quotePath=false \
