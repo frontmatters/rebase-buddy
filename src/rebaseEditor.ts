@@ -1,19 +1,15 @@
+import { randomBytes } from 'node:crypto';
 import { lstatSync, readFileSync } from 'node:fs';
 import { rm, writeFile } from 'node:fs/promises';
 import * as path from 'node:path';
 import * as vscode from 'vscode';
 import { GitService } from './gitService';
+import { isSafeTreePath, isValidRevision, isValidSha } from './validation';
 import { abortTodo, foldOwnExecLines, parseTodo, serializeTodo } from './todoParser';
 import type { FileChange, FromWebview, ToWebview, TodoEntry } from './shared/messages';
 
 export const DIFF_SCHEME = 'rebase-buddy-git';
 
-/** SHA's uit de webview stromen door naar git-argumenten; valideer het
- * formaat zodat ze nooit als git-optie geïnterpreteerd kunnen worden
- * (defense-in-depth naast --end-of-options in GitService). */
-function isValidSha(sha: unknown): sha is string {
-  return typeof sha === 'string' && /^[0-9a-f]{4,40}$/i.test(sha);
-}
 
 const ACTION_SET = new Set(['pick', 'reword', 'edit', 'squash', 'fixup', 'drop']);
 
@@ -24,7 +20,9 @@ export class GitContentProvider implements vscode.TextDocumentContentProvider {
   async provideTextDocumentContent(uri: vscode.Uri): Promise<string> {
     try {
       const { root, rev, file } = JSON.parse(uri.query) as { root: string; rev: string; file: string };
-      if (!rev || typeof file !== 'string') return '';
+      // Any extension can open this scheme: only a sha (or its parent) and a
+      // path inside the tree are read.
+      if (!isValidRevision(rev) || !isSafeTreePath(file)) return '';
       const service = this.services.get(root);
       return service ? await service.fileAt(rev, file) : '';
     } catch {
@@ -204,7 +202,8 @@ export class RebaseEditorProvider implements vscode.CustomTextEditorProvider {
             // rm vóór write: een door een kwaadaardige repo klaargezette
             // symlink kan zo nooit een schrijf-doel buiten rebase-merge worden.
             await rm(service.messageFilePath(filename), { force: true });
-            await writeFile(service.messageFilePath(filename), `${text}\n`, { mode: 0o600 });
+            // 'wx' fails on any path that reappeared since the rm, symlink included.
+            await writeFile(service.messageFilePath(filename), `${text}\n`, { mode: 0o600, flag: 'wx' });
             edits.set(`${entry.sha}#${occ}`, { filename, text });
             entry.editedMessage = text;
             // Reword zou COMMIT_EDITMSG later alsnog openen: de inline edit
@@ -324,7 +323,7 @@ export class RebaseEditorProvider implements vscode.CustomTextEditorProvider {
   private html(webview: vscode.Webview): string {
     const script = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'webview.js'));
     const style = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'dist', 'styles.css'));
-    const nonce = Array.from({ length: 32 }, () => Math.floor(Math.random() * 36).toString(36)).join('');
+    const nonce = randomBytes(16).toString('hex');
     return `<!DOCTYPE html>
 <html lang="en">
 <head>
