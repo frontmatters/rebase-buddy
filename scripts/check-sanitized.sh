@@ -66,10 +66,13 @@ scan() {
   while IFS=: read -r n _; do report "$1" "$3:$n"; done < <(grep -inE "$2" | cut -d: -f1 || true)
 }
 
+# NUL-separated and unquoted: git quotes a non-ASCII name by default, and a
+# quoted name cannot be read back, so that file would be skipped unseen.
 files() {
-  if [[ -n "$dir" ]]; then (cd "$dir" && find . -type f | sed 's|^\./||')
-  elif [[ -n "$tree" ]]; then git ls-tree -r --name-only "$tree"
-  else git ls-files; fi
+  if [[ -n "$dir" ]]; then
+    (cd "$dir" && find . -type f -print0 | while IFS= read -r -d '' p; do printf '%s\0' "${p#./}"; done)
+  elif [[ -n "$tree" ]]; then git ls-tree -r -z --name-only "$tree"
+  else git ls-files -z; fi
 }
 show() {
   if [[ -n "$dir" ]]; then cat "$dir/$1"
@@ -79,22 +82,24 @@ show() {
 
 # 1 + 2. Every tracked text file. This gate holds the generic patterns, so it is
 # exempt from those, never from the denylist.
-while IFS= read -r f; do
+while IFS= read -r -d '' f; do
+  show "$f" >/dev/null 2>&1 || { report "unread  " "$f (could not be read)"; continue; }
   show "$f" 2>/dev/null | grep -qI . || continue   # binary or empty: skip before reading it in
-  content=$(show "$f" 2>/dev/null) || continue
+  content=$(show "$f" 2>/dev/null)
   [[ "$f" == "$SELF" ]] || scan "private " "$generic" "$f" <<<"$content"
   scan "denylist" "$deny" "$f" <<<"$content"
 done < <(files)
 
 # A file's name can leak as much as its content.
-names=$(files)
+names=$(files | tr '\0' '\n')
 while IFS= read -r f; do report "denylist" "a file name: $f"; done < <(grep -iE "$deny" <<<"$names" || true)
 
 # 3. Dutch prose in markdown; five stopwords filter out a stray identifier.
-while IFS= read -r f; do
+while IFS= read -r -d '' f; do
+  [[ "$f" == *.md ]] || continue
   hits=$(show "$f" 2>/dev/null | grep -oiE "$dutch" | wc -l | tr -d ' ' || true)
   [[ "$hits" -ge 5 ]] && report "dutch   " "$f ($hits Dutch stopwords)"
-done < <(files | grep -E '\.md$' || true)
+done < <(files)
 
 # The commits: what they add, what they say, and who they say made them.
 for c in "${commits[@]+"${commits[@]}"}"; do
@@ -110,11 +115,11 @@ for c in "${commits[@]+"${commits[@]}"}"; do
   scan "denylist" "$deny" "commit $short message/identity" <<<"$meta"
   # One "file<TAB>added line" per line, so a finding can name the file. The
   # prefix settings are pinned: a user's diff.noprefix would break the parse.
-  added=$(git -c diff.noprefix=false -c diff.mnemonicPrefix=false \
+  added=$(git -c diff.noprefix=false -c diff.mnemonicPrefix=false -c core.quotePath=false \
       show --format= --no-color --unified=0 "$c" -- . \
     | awk '/^\+\+\+ /{ f = substr($0, 7); next } /^\+/{ print f "\t" substr($0, 2) }')
   while IFS= read -r f; do report "denylist" "commit $short adds a file named $f"; done \
-    < <(git -c core.quotePath=false show --format= --name-only --diff-filter=ACR "$c" | grep -iE "$deny" || true)
+    < <(git show -z --format= --name-only --diff-filter=ACR "$c" | tr '\0' '\n' | grep -iE "$deny" || true)
   for rule in generic deny; do
     pat=${!rule}
     while IFS= read -r f; do

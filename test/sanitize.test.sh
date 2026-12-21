@@ -104,6 +104,16 @@ out=$(gate); rc=$?
 out=$(gate --tree HEAD --commits $(cd "$WORK/repo" && git rev-list HEAD~2..HEAD)); rc=$?
 [[ $rc -ne 0 && "$out" == *"adds a file named"* ]] && ok "and so does a commit that once added that path" || nope "file name in history" "$out"
 
+fresh; printf 'user %s\n' "$TERM_PRIVATE" > "$WORK/repo/caf$(printf '\303\251').md"; git -C "$WORK/repo" add -A
+out=$(gate); rc=$?
+[[ $rc -ne 0 && "$out" == *"denylist"* ]] && ok "a file with a non-ASCII name is checked, not skipped" || nope "non-ascii name" "$out"
+out=$(gate --tree "$(git -C "$WORK/repo" write-tree)"); rc=$?
+[[ $rc -ne 0 && "$out" == *"denylist"* ]] && ok "also when read from a tree" || nope "non-ascii name in tree" "$out"
+
+fresh; mv "$WORK/repo/README.md" "$WORK/README.moved"   # tracked, but gone from the work tree
+out=$(gate); rc=$?
+[[ $rc -ne 0 && "$out" == *"README.md (could not be read)"* ]] && ok "a file that cannot be read fails instead of being skipped" || nope "unreadable" "$out"
+
 # An unpacked release archive: every file counts, also ones git never saw.
 mkdir -p "$WORK/pkg/extension/dist"; echo "ok" > "$WORK/pkg/extension/README.md"
 fresh; out=$(gate --dir "$WORK/pkg"); rc=$?
