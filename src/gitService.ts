@@ -3,7 +3,7 @@
 // testbaar blijft.
 
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
 import * as path from 'node:path';
 import {
   COMMIT_FORMAT, mergeFileChanges, parseCommitRecords, parseNameStatusZ, parseNumstatZ,
@@ -18,6 +18,28 @@ function git(args: string[], cwd: string): Promise<string> {
       else resolve(stdout);
     });
   });
+}
+
+/** Where the working tree of a git dir may be, read from plain files so git
+ * never runs with a config from a folder that is not trusted yet. Every
+ * candidate is verified by the caller. */
+async function rootCandidates(gitDir: string): Promise<string[]> {
+  const candidates = [path.dirname(gitDir)];
+  try {
+    // A linked worktree: `gitdir` holds the path of the worktree's `.git` file.
+    candidates.push(path.dirname((await readFile(path.join(gitDir, 'gitdir'), 'utf8')).trim()));
+  } catch { /* not a linked worktree */ }
+  try {
+    // A submodule: `core.worktree` in its config, relative to the git dir.
+    const config = await readFile(path.join(gitDir, 'config'), 'utf8');
+    const worktree = /^\s*worktree\s*=\s*(.+?)\s*$/im.exec(config)?.[1];
+    if (worktree) candidates.push(path.resolve(gitDir, worktree));
+  } catch { /* no config */ }
+  const resolved: string[] = [];
+  for (const c of candidates) {
+    try { resolved.push(await realpath(c)); } catch { /* does not exist */ }
+  }
+  return resolved;
 }
 
 /** Kandidaat-startpunten voor `rebase -i`: de huidige branch tot aan de
@@ -61,28 +83,28 @@ export class GitService {
     private readonly rebaseDir: string,
   ) {}
 
-  /** Resolve de repo-root vanaf het todo-pad. Volgorde: `git rev-parse`
-   * met de directory boven rebase-merge als gitdir, dan het `gitdir`-bestand
-   * (linked worktrees), dan twee-niveaus-omhoog als laatste redmiddel. */
+  /** Resolve the repository root from the todo path. The folder around the
+   * todo is not trusted: a cloned repository can track a fake `rebase-merge/`
+   * with its own HEAD, config or `gitdir` pointer, so git is never pointed at
+   * it with `--git-dir`. Each candidate root is accepted only when git,
+   * finding the repository from that root on its own, reports this very git
+   * dir. Candidates: the parent of a plain `.git`, the `gitdir` pointer of a
+   * linked worktree, and the `core.worktree` of a submodule. */
   static async fromTodoPath(todoPath: string): Promise<GitService> {
     const rebaseDir = path.dirname(todoPath);
-    const gitDir = path.dirname(rebaseDir);
-    let root: string | undefined;
+    const gitDir = await realpath(path.dirname(rebaseDir));
 
-    try {
-      root = (await git(['--git-dir', gitDir, 'rev-parse', '--show-toplevel'], path.dirname(gitDir))).trim() || undefined;
-    } catch {
-      root = undefined;
-    }
-    if (!root) {
+    for (const candidate of await rootCandidates(gitDir)) {
+      // Inside the git dir itself, git would take the folder for a bare repository.
+      if (candidate === gitDir || candidate.startsWith(gitDir + path.sep)) continue;
       try {
-        const pointer = (await readFile(path.join(gitDir, 'gitdir'), 'utf8')).trim();
-        root = path.dirname(pointer);
-      } catch {
-        root = path.dirname(gitDir);
-      }
+        const [found, root] = (await git(
+          ['-c', 'safe.bareRepository=explicit', 'rev-parse', '--absolute-git-dir', '--show-toplevel'], candidate,
+        )).split('\n').map((l) => l.trim());
+        if (root && (await realpath(found)) === gitDir) return new GitService(root, rebaseDir);
+      } catch { /* not a repository, or not this one: try the next candidate */ }
     }
-    return new GitService(root, rebaseDir);
+    throw new Error(`${rebaseDir} does not belong to a repository on this machine; not opening it.`);
   }
 
   /** Branch + onto uit de rebase-merge state-bestanden die naast de todo liggen. */
