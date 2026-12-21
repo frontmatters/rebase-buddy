@@ -1,3 +1,23 @@
 #!/usr/bin/env bash
-# Enable once per clone: git config core.hooksPath .githooks
-bash scripts/check-sanitized.sh
+# Runs the sanitization gate on everything a push is about to publish: the files
+# of each pushed commit, and every commit or tag the remote does not have yet.
+# Turn it on once per clone: git config core.hooksPath .githooks
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+zero=0000000000000000000000000000000000000000
+remote="${1:-}"   # git passes the remote's name (or its URL when it has none)
+
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  [[ "$local_sha" == "$zero" ]] && continue    # deleting a remote ref
+  new=()
+  if [[ "$remote_sha" == "$zero" ]]; then
+    # Only what this remote has counts: a commit already on another remote
+    # (a private mirror, say) is still new to this one.
+    while IFS= read -r c; do new+=("$c"); done < <(git rev-list "$local_sha" --not --remotes="$remote")
+  else
+    while IFS= read -r c; do new+=("$c"); done < <(git rev-list "$remote_sha..$local_sha")
+  fi
+  # A tag object carries its own message; the commit it points at is checked as a commit.
+  [[ "$(git cat-file -t "$local_sha")" == tag ]] && new+=("$local_sha")
+  bash scripts/check-sanitized.sh --tree "$local_sha^{commit}" --commits "${new[@]+"${new[@]}"}"
+done

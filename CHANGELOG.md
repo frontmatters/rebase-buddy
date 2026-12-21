@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- The sanitization gate no longer lists private names in the script itself: they come from
+  denylists kept outside the repo (`git config sanitize.denylist`), and the gate fails
+  without one. It now also checks file names, new commits (added lines, message, author and
+  committer) and tag messages, and never prints what it matched.
+
+### Added
+
+- `npm run package` checks every file inside the built `.vsix` before it can be uploaded
+  (`scripts/check-package.sh`).
+- `npm run test:sanitize`: tests for the gate and the pre-push hook.
+
 ## [0.8.0] - 2026-07-15
 
 ### Added
@@ -195,7 +208,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Webview built without `innerHTML` (XSS-safe by construction) under a strict
   CSP with script nonce.
 
-[Unreleased]: https://github.com/frontmatters/rebase-buddy/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/frontmatters/rebase-buddy/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/frontmatters/rebase-buddy/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/frontmatters/rebase-buddy/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/frontmatters/rebase-buddy/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/frontmatters/rebase-buddy/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/frontmatters/rebase-buddy/compare/v0.4.0...v0.5.0

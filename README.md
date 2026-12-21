@@ -71,6 +71,25 @@ For development: `npm run watch`, `npm test` (parser unit tests),
 `scripts/fixture-repo.sh` (prints the path to a throwaway repo with eight
 commits), and F5 in VS Code for an Extension Development Host.
 
+### The sanitization gate
+
+Every push, and every `npm run package`, runs `scripts/check-sanitized.sh`. It stops a push
+when a tracked file, a file name, or a commit that is new to the remote (its added lines,
+message, author or committer) contains a home directory path, a private network address, a
+personal mail address, something shaped like a key, or a name from your private denylist.
+`npm run package` also checks every file inside the built `.vsix`. A finding names the file
+and line, never the matched text.
+
+The denylists hold names you do not want to publish, so they live outside the repo. Point the
+gate to them and turn the hook on, once per clone:
+
+```sh
+git config --add sanitize.denylist /path/to/denylist.txt   # one grep -E pattern per line
+git config core.hooksPath .githooks
+```
+
+Without a denylist the gate fails. `npm run test:sanitize` runs its own tests.
+
 ## Design
 
 See `docs/specs/2026-07-09-rebase-buddy-design.md`.
