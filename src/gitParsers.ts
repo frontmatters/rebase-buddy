@@ -1,6 +1,6 @@
-// Pure parsers voor git-output (NUL-gescheiden, dus veilig voor elk pad en
-// elke commit message). Gescheiden van gitService zodat ze zonder git of
-// vscode te testen zijn.
+// Pure parsers for git output (NUL-separated, so safe for any path and any
+// commit message). Kept apart from gitService so they can be tested without
+// git or vscode.
 
 import type { FileChange } from './shared/messages';
 
@@ -17,7 +17,7 @@ export interface CommitRecord {
 
 export const COMMIT_FORMAT = '%H%x00%h%x00%an%x00%ae%x00%aI%x00%P%x00%s%x00%b%x1e';
 
-/** Output van `git show --no-patch --format=COMMIT_FORMAT <sha...>`. */
+/** Output of `git show --no-patch --format=COMMIT_FORMAT <sha...>`. */
 export function parseCommitRecords(output: string): CommitRecord[] {
   return output
     .split('\x1e')
@@ -41,9 +41,9 @@ export interface NumstatEntry {
   deleted: number | null;
 }
 
-/** Output van `git show --format= --numstat -z -M <sha>`.
- * Per bestand: `added\tdeleted\tpath\0`; bij renames is het pad-veld leeg en
- * volgen oud en nieuw pad als aparte NUL-velden. `-` markeert binair. */
+/** Output of `git show --format= --numstat -z -M <sha>`.
+ * Per file: `added\tdeleted\tpath\0`; for renames the path field is empty and
+ * the old and new path follow as separate NUL fields. `-` marks binary. */
 export function parseNumstatZ(output: string): NumstatEntry[] {
   const fields = output.split('\x00');
   const entries: NumstatEntry[] = [];
@@ -73,7 +73,7 @@ export interface NameStatusEntry {
   status: string;
 }
 
-/** Output van `git show --format= --name-status -z -M <sha>`. */
+/** Output of `git show --format= --name-status -z -M <sha>`. */
 export function parseNameStatusZ(output: string): NameStatusEntry[] {
   const fields = output.split('\x00');
   const entries: NameStatusEntry[] = [];

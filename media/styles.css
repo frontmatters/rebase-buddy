@@ -1,5 +1,5 @@
-/* Rebase Buddy webview — flat, dunne borders, VS Code theme-variabelen.
-   Kleurcodering per rebase-actie via --vscode-charts-* (theme-aware). */
+/* Rebase Buddy webview: flat, thin borders, VS Code theme variables.
+   Color coding per rebase action via --vscode-charts-* (theme-aware). */
 
 :root {
   --r-border: var(--vscode-panel-border, rgba(128, 128, 128, 0.35));
@@ -39,7 +39,7 @@ code, kbd, .row__sha, .row__rawtext, .details__sha, .details__body {
   font-size: 12px;
 }
 
-/* Cijfers overal even breed: stats, datums en sha-kolommen lijnen strak uit. */
+/* Digits are equally wide everywhere: stats, dates and sha columns align tightly. */
 .diffstat, .row__meta, .row__sha, .details__byline, .details__sha {
   font-variant-numeric: tabular-nums;
 }
@@ -49,7 +49,7 @@ body.is-resizing {
   user-select: none;
 }
 
-/* ---------- interactie: states & motion ---------- */
+/* ---------- interaction: states & motion ---------- */
 
 .btn:focus-visible,
 .iconbtn:focus-visible,
@@ -108,7 +108,7 @@ body.is-resizing {
 
 .topbar__spacer { flex: 1; }
 
-/* ---------- knoppen ---------- */
+/* ---------- buttons ---------- */
 
 .btn {
   font-family: inherit;
@@ -207,7 +207,7 @@ body.is-resizing {
   background: var(--vscode-focusBorder);
 }
 
-/* ---------- commit-lijst ---------- */
+/* ---------- commit list ---------- */
 
 .list {
   overflow-y: auto;
@@ -305,7 +305,7 @@ body.is-resizing {
 
 .row:hover .row__grip { opacity: 0.7; }
 
-/* squash/fixup: visueel aan de vorige rij gekoppeld met een hoek-connector */
+/* squash/fixup: visually tied to the previous row with a corner connector */
 .row__connector { position: relative; height: 100%; }
 
 .row--joined .row__connector::before {
@@ -319,7 +319,7 @@ body.is-resizing {
   border-bottom: 1px solid var(--r-squash);
 }
 
-/* Newest-first: het squash/fixup-doel staat een rij lager, connector wijst omlaag. */
+/* Newest-first: the squash/fixup target is one row lower, connector points down. */
 .list--newest .row--joined .row__connector::before {
   top: auto;
   bottom: -1px;
@@ -400,7 +400,7 @@ body.is-resizing {
   text-overflow: ellipsis;
 }
 
-/* ---------- actie-knop + custom menu ---------- */
+/* ---------- action button + custom menu ---------- */
 
 .action {
   display: inline-flex;
@@ -458,8 +458,8 @@ body.is-resizing {
   box-shadow: 0 4px 14px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.25));
 }
 
-/* Zonder hints shrink-wrapt het menu naar de action-namen (de host zet
-   min-width op de anchor-breedte); dividers geven de smalle lijst houvast. */
+/* Without hints the menu shrink-wraps to the action names (the host sets
+   min-width to the anchor width); dividers give the narrow list some structure. */
 .menu--compact { min-width: 0; }
 
 .menu--compact .menu__item + .menu__item {
@@ -518,7 +518,7 @@ body.is-resizing {
 .action--fixup  { color: var(--r-fixup); border-color: var(--r-fixup); opacity: 0.85; }
 .action--drop   { color: var(--r-drop); border-color: var(--r-drop); }
 
-/* ---------- detail-paneel ---------- */
+/* ---------- detail panel ---------- */
 
 .details {
   position: relative;
@@ -784,7 +784,7 @@ body.is-resizing {
   background: var(--vscode-textCodeBlock-background, transparent);
 }
 
-/* ---------- basis-commit (read-only referentie) ---------- */
+/* ---------- base commit (read-only reference) ---------- */
 
 .row--base {
   color: var(--vscode-descriptionForeground);
@@ -793,8 +793,8 @@ body.is-resizing {
   background: var(--vscode-textCodeBlock-background, transparent);
 }
 
-/* base-tag overspant de connector + action kolommen; sha en subject blijven
-   zo exact onder die van de commit-rijen uitgelijnd. */
+/* base-tag spans the connector + action columns; sha and subject stay
+   exactly aligned under those of the commit rows. */
 .row--base .row__base-tag { grid-column: 2 / 4; }
 
 .row--base:hover { background: var(--vscode-textCodeBlock-background, transparent); }

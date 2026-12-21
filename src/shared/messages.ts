@@ -1,24 +1,24 @@
-// Gedeeld protocol tussen extension host en webview.
-// Het todo-bestand blijft de single source of truth: de webview stuurt na elke
-// mutatie de volledige entry-lijst (`setEntries`); de host serialiseert die
-// terug naar tekst. Grofkorrelig maar raceloos.
+// Shared protocol between extension host and webview.
+// The todo file stays the single source of truth: after every mutation the
+// webview sends the full entry list (`setEntries`); the host serializes it
+// back to text. Coarse-grained but race-free.
 
 export type TodoAction = 'pick' | 'reword' | 'edit' | 'squash' | 'fixup' | 'drop';
 
 export interface ActionEntry {
   kind: 'action';
   action: TodoAction;
-  /** SHA zoals in het todo-bestand staat (meestal verkort). */
+  /** SHA as it appears in the todo file (usually abbreviated). */
   sha: string;
   subject: string;
-  /** Optionele fixup-vlag: -C of -c (message uit deze commit gebruiken). */
+  /** Optional fixup flag: -C or -c (use the message from this commit). */
   flag?: string;
-  /** Nieuwe commit message (volledig, subject+body) — alleen ter weergave;
-   * de host is autoritair en negeert deze waarde in setEntries. */
+  /** New commit message (full, subject+body), display only;
+   * the host is authoritative and ignores this value in setEntries. */
   editedMessage?: string;
 }
 
-/** Regel die we niet bewerken maar wel op positie tonen: exec, break, label, … */
+/** Line we do not edit but do show in place: exec, break, label, … */
 export interface RawEntry {
   kind: 'raw';
   text: string;
@@ -31,7 +31,7 @@ export interface FileChange {
   oldPath?: string;
   /** Git status letter: A, M, D, R, C, T, … */
   status: string;
-  /** null bij binaire bestanden. */
+  /** null for binary files. */
   added: number | null;
   deleted: number | null;
 }
@@ -50,13 +50,13 @@ export interface CommitDetails {
 }
 
 export interface RepoInfo {
-  /** Branch die gerebased wordt, zonder refs/heads/ prefix. */
+  /** Branch being rebased, without refs/heads/ prefix. */
   branch?: string;
-  /** Verkorte SHA van de onto-commit. */
+  /** Abbreviated SHA of the onto commit. */
   onto?: string;
   ontoSubject?: string;
   root: string;
-  /** Web-URL-prefix voor commits op de remote (…/commit/), indien afleidbaar. */
+  /** Web URL prefix for commits on the remote (…/commit/), if derivable. */
   commitUrlBase?: string;
 }
 

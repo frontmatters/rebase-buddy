@@ -13,14 +13,14 @@ const OLD_PREV_KEY = 'rebaser.prevSequenceEditor'; // pre-0.8.0 installs
 function gitConfig(args: string[]): Promise<string | undefined> {
   return new Promise((resolve, reject) => {
     execFile('git', ['config', '--global', ...args], { cwd: os.homedir() }, (err, stdout) => {
-      // exit code 1 bij `--get` betekent: key bestaat niet — geen fout.
+      // exit code 1 for `--get` means: key does not exist (not an error).
       if (err && args[0] !== '--get') reject(new Error(err.message));
       else resolve(err ? undefined : stdout.trim());
     });
   });
 }
 
-/** Pad naar de `code`-CLI van deze installatie — werkt ook als `code` niet op PATH staat. */
+/** Path to the `code` CLI of this installation (works even when `code` is not on PATH). */
 function cliPath(): string {
   const bundled = path.join(vscode.env.appRoot, 'bin', 'code');
   return existsSync(bundled) ? bundled : 'code';
@@ -33,7 +33,7 @@ function relTime(iso: string): string {
   return `${Math.round(mins / 1440)}d`;
 }
 
-/** Workspace folder waarin de rebase moet draaien; vraagt alleen bij multi-root. */
+/** Workspace folder the rebase has to run in; asks only for multi-root. */
 async function pickRepoRoot(): Promise<string | undefined> {
   const folders = vscode.workspace.workspaceFolders;
   if (!folders?.length) {
@@ -48,8 +48,8 @@ export function activate(context: vscode.ExtensionContext): void {
   const services = new Map<string, GitService>();
   const output = vscode.window.createOutputChannel('Rebase Buddy');
 
-  // 0.8.0: ids hernoemd van rebaser.* naar rebaseBuddy.*; neem de opgeslagen
-  // vorige sequence-editor mee zodat disable blijft werken na de update.
+  // 0.8.0: ids renamed from rebaser.* to rebaseBuddy.*; carry over the stored
+  // previous sequence editor so disable keeps working after the update.
   const legacy = context.globalState.get<string | null>(OLD_PREV_KEY);
   if (legacy !== undefined && context.globalState.get(PREV_KEY) === undefined) {
     void context.globalState.update(PREV_KEY, legacy);
@@ -89,7 +89,7 @@ export function activate(context: vscode.ExtensionContext): void {
       const root = await pickRepoRoot();
       if (!root) return;
 
-      // Lopende rebase: niet een tweede starten maar de bestaande todo openen.
+      // Rebase in progress: do not start a second one, open the existing todo.
       const activeTodo = await activeRebaseTodoPath(root).catch(() => undefined);
       if (activeTodo) {
         void vscode.window.showInformationMessage('A rebase is already in progress; opening its todo.');
@@ -129,8 +129,8 @@ export function activate(context: vscode.ExtensionContext): void {
       );
       if (!picked) return;
 
-      // Zelfde pad als de terminal-flow: git schrijft z'n todo en opent deze
-      // editor via GIT_SEQUENCE_EDITOR — per aanroep, los van `enable`.
+      // Same path as the terminal flow: git writes its todo and opens this
+      // editor via GIT_SEQUENCE_EDITOR, per call, independent of `enable`.
       const args = picked.record.parents.length === 0
         ? ['rebase', '-i', '--root']
         : ['rebase', '-i', `${picked.record.sha}^`];
@@ -140,7 +140,7 @@ export function activate(context: vscode.ExtensionContext): void {
       }, (err, stdout, stderr) => {
         const text = `${stderr}\n${stdout}`.trim();
         if (text) output.appendLine(`[rebase-buddy] rebase: ${text}`);
-        // Abort vanuit de editor maakt de todo leeg; git meldt dan "nothing to do".
+        // Aborting from the editor empties the todo; git then reports "nothing to do".
         if (err && /nothing to do/i.test(text)) return;
         if (err) {
           const last = text.split('\n').filter(Boolean).pop() ?? err.message;

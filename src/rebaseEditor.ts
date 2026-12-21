@@ -13,7 +13,7 @@ export const DIFF_SCHEME = 'rebase-buddy-git';
 
 const ACTION_SET = new Set(['pick', 'reword', 'edit', 'squash', 'fixup', 'drop']);
 
-/** Levert bestandsinhoud op een revisie voor de native diff-editor. */
+/** Provides file content at a revision for the native diff editor. */
 export class GitContentProvider implements vscode.TextDocumentContentProvider {
   constructor(private readonly services: Map<string, GitService>) {}
 
@@ -57,8 +57,8 @@ export class RebaseEditorProvider implements vscode.CustomTextEditorProvider {
     let commitUrlBase: string | undefined;
     const post = (msg: ToWebview) => panel.webview.postMessage(msg);
 
-    // Message-edits: de host is autoritair. Key = `${sha}#${occurrence}`
-    // zodat dezelfde sha vaker in de todo kan staan (dubbele pick).
+    // Message edits: the host is authoritative. Key = `${sha}#${occurrence}`
+    // so the same sha can appear more than once in the todo (double pick).
     const edits = new Map<string, { filename: string; text: string }>();
 
     const occurrenceOf = (list: TodoEntry[], index: number): number => {
@@ -74,7 +74,7 @@ export class RebaseEditorProvider implements vscode.CustomTextEditorProvider {
 
     const isRegularFile = (p: string): boolean => {
       try {
-        return lstatSync(p).isFile(); // lstat: symlinks tellen niet mee
+        return lstatSync(p).isFile(); // lstat: symlinks do not count
       } catch {
         return false;
       }
@@ -84,7 +84,7 @@ export class RebaseEditorProvider implements vscode.CustomTextEditorProvider {
       Array.from(edits.values()).some((e) => e.filename === filename)
       || isRegularFile(service.messageFilePath(filename));
 
-    /** Parse + vouw eigen exec-regels terug + hydrateer editedMessage-tekst. */
+    /** Parse + fold own exec lines back + hydrate editedMessage text. */
     const parseFolded = (): TodoEntry[] => {
       const folded = foldOwnExecLines(parseTodo(document.getText()).entries, isKnownFile);
       const seen = new Map<string, number>();
@@ -95,7 +95,7 @@ export class RebaseEditorProvider implements vscode.CustomTextEditorProvider {
         if (e.editedMessage !== undefined) {
           let text = edits.get(`${e.sha}#${occ}`)?.text;
           if (text === undefined) {
-            // Sessie-herstel: bestand bestaat nog, map is leeg — lees terug.
+            // Session restore: the file still exists, the map is empty: read it back.
             try {
               const filename = `rb-msg-${e.sha.toLowerCase()}-${occ}`;
               text = readFileSync(service.messageFilePath(filename), 'utf8').trim();
@@ -108,8 +108,8 @@ export class RebaseEditorProvider implements vscode.CustomTextEditorProvider {
       return folded;
     };
 
-    /** Serialisatie-callback: exec-regel alléén voor entries waarvoor de
-     * host een message-bestand beheert — nooit op gezag van de webview. */
+    /** Serialization callback: exec line only for entries for which the
+     * host manages a message file, never on the webview's say-so. */
     const makeExecFor = (list: TodoEntry[]) => {
       const seen = new Map<string, number>();
       const byIndex = list.map((e) => {
@@ -153,10 +153,10 @@ export class RebaseEditorProvider implements vscode.CustomTextEditorProvider {
       } else {
         post({ type: 'entries', entries: parsed.entries });
       }
-      // Metadata nadruppelen: één batch-call voor alle sha's in de todo.
+      // Trickle in metadata afterwards: one batch call for all shas in the todo.
       const shas = parsed.entries.flatMap((e) => (e.kind === 'action' ? [e.sha] : []));
       const meta = await service.commitMeta(shas);
-      if (gen !== generation) return; // nieuwere staat onderweg; deze batch is stale
+      if (gen !== generation) return; // a newer state is on its way; this batch is stale
       for (const [sha, details] of meta) post({ type: 'details', sha, details });
     };
 
@@ -168,10 +168,10 @@ export class RebaseEditorProvider implements vscode.CustomTextEditorProvider {
             break;
           case 'setEntries': {
             if (!Array.isArray(msg.entries)) break;
-            // Defense-in-depth: de webview mag herordenen en acties kiezen,
-            // maar geen nieuwe commando-regels of vreemde sha's introduceren.
-            // (Eigen exec-regels zijn op dit punt al teruggevouwen in hun
-            // entry; de webview ziet ze nooit als raw regels.)
+            // Defense in depth: the webview may reorder and pick actions,
+            // but not introduce new command lines or foreign shas.
+            // (Own exec lines are already folded back into their entry
+            // at this point; the webview never sees them as raw lines.)
             const currentRaw = new Set(
               parseFolded().flatMap((e) => (e.kind === 'raw' ? [e.text] : [])),
             );
@@ -199,15 +199,15 @@ export class RebaseEditorProvider implements vscode.CustomTextEditorProvider {
             if (entry.action === 'fixup' || entry.action === 'drop') break;
             const occ = occurrenceOf(list, msg.index);
             const filename = `rb-msg-${entry.sha.toLowerCase()}-${occ}`;
-            // rm vóór write: een door een kwaadaardige repo klaargezette
-            // symlink kan zo nooit een schrijf-doel buiten rebase-merge worden.
+            // rm before write: a symlink planted by a malicious repo
+            // can thus never become a write target outside rebase-merge.
             await rm(service.messageFilePath(filename), { force: true });
             // 'wx' fails on any path that reappeared since the rm, symlink included.
             await writeFile(service.messageFilePath(filename), `${text}\n`, { mode: 0o600, flag: 'wx' });
             edits.set(`${entry.sha}#${occ}`, { filename, text });
             entry.editedMessage = text;
-            // Reword zou COMMIT_EDITMSG later alsnog openen: de inline edit
-            // vervangt die stop, dus de actie wordt pick.
+            // Reword would still open COMMIT_EDITMSG later: the inline edit
+            // replaces that stop, so the action becomes pick.
             if (entry.action === 'reword') entry.action = 'pick';
             await rewrite(list);
             post({ type: 'entries', entries: list });
@@ -239,7 +239,7 @@ export class RebaseEditorProvider implements vscode.CustomTextEditorProvider {
             break;
           case 'copySha': {
             if (!isValidSha(msg.sha)) break;
-            // Kopieer de volledige sha, ook als de todo een verkorte bevat.
+            // Copy the full sha, even if the todo holds an abbreviated one.
             const full = (await service.commitDetails(msg.sha)).sha;
             await vscode.env.clipboard.writeText(full);
             break;
@@ -272,7 +272,7 @@ export class RebaseEditorProvider implements vscode.CustomTextEditorProvider {
       }
     });
 
-    // Externe edits (andere editor, git zelf) — gedebounced terug de webview in.
+    // External edits (other editor, git itself): debounced back into the webview.
     let debounce: ReturnType<typeof setTimeout> | undefined;
     const changeSub = vscode.workspace.onDidChangeTextDocument((e) => {
       if (e.document.uri.toString() !== document.uri.toString() || applyingEdit) return;

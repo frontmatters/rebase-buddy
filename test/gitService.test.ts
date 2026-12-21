@@ -1,6 +1,6 @@
-// Integratietests voor de module-level git-helpers: echte git in een
-// wegwerp-repo. De GitService-klasse zelf blijft buiten scope (die hangt
-// aan een lopende rebase); de helpers zijn puur repo-in, data-uit.
+// Integration tests for the module-level git helpers: real git in a
+// throwaway repo. The GitService class itself stays out of scope (it depends
+// on a running rebase); the helpers are purely repo in, data out.
 
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -16,7 +16,7 @@ function git(args: string[], cwd: string): string {
 let repo: string;
 
 beforeAll(() => {
-  // realpath: git geeft geresolvede paden terug (/var → /private/var op macOS).
+  // realpath: git returns resolved paths (/var → /private/var on macOS).
   repo = realpathSync(mkdtempSync(path.join(tmpdir(), 'rb-gitservice-')));
   git(['init', '-q', '-b', 'main'], repo);
   git(['config', 'user.name', 'Fixture User'], repo);
@@ -34,7 +34,7 @@ describe('listRebaseCandidates', () => {
   it('falls back to the recent history when origin has no default branch', async () => {
     const records = await listRebaseCandidates(repo);
     expect(records.map((r) => r.subject)).toEqual(['third', 'second', 'first']);
-    // De root commit is herkenbaar aan het ontbreken van parents (→ --root).
+    // The root commit is recognizable by its lack of parents (→ --root).
     expect(records[2].parents).toEqual([]);
     expect(records[0].parents).toHaveLength(1);
   });

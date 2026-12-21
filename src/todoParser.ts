@@ -1,7 +1,7 @@
-// Puur en testbaar: git-rebase-todo tekst ↔ TodoEntry-model.
-// Comments/blanks zijn semantisch betekenisloos voor git; we verzamelen ze in
-// een trailer die bij serialisatie onderaan terugkomt. Zo blijft herordenen
-// eenduidig zonder ambigue comment-posities.
+// Pure and testable: git-rebase-todo text ↔ TodoEntry model.
+// Comments/blanks are semantically meaningless to git; we collect them in
+// a trailer that returns at the bottom on serialization. This keeps reordering
+// unambiguous, without ambiguous comment positions.
 
 import type { ActionEntry, TodoAction, TodoEntry } from './shared/messages';
 
@@ -14,7 +14,7 @@ const ACTION_ALIASES: Record<string, TodoAction> = {
   d: 'drop', drop: 'drop',
 };
 
-// Regels die git kent maar die wij alleen doorlaten (read-only in de UI).
+// Lines git knows but that we only pass through (read-only in the UI).
 const RAW_COMMANDS = new Set([
   'x', 'exec', 'b', 'break', 'l', 'label', 't', 'reset', 'm', 'merge',
   'u', 'update-ref', 'noop',
@@ -44,7 +44,7 @@ export function parseTodo(text: string): ParsedTodo {
     }
   }
 
-  // Trailing lege regels dragen niets bij; normaliseer voor een stabiele round-trip.
+  // Trailing blank lines add nothing; normalize for a stable round-trip.
   while (trailerLines.length > 0 && trailerLines[trailerLines.length - 1].trim() === '') {
     trailerLines.pop();
   }
@@ -74,14 +74,14 @@ function parseActionLine(line: string): ActionEntry | null {
   return entry;
 }
 
-/** Bestandsnamen voor message-edits: strikt hex-sha + occurrence-teller,
- * zodat het pad in de exec-regel by construction shell-veilig is. */
+/** File names for message edits: strictly hex sha + occurrence counter,
+ * so the path in the exec line is shell-safe by construction. */
 const MSG_FILENAME_RE = /^rb-msg-[0-9a-f]{4,40}-\d+$/;
 
-/** Todo-regel voor een message-edit. `--git-path` resolvet ook in linked
- * worktrees (waar `.git` een bestand is); git draait deze regels via
- * `sh -c` met cwd = worktree-root, dus de substitutie gebeurt op het
- * juiste moment op de juiste plek. */
+/** Todo line for a message edit. `--git-path` also resolves in linked
+ * worktrees (where `.git` is a file); git runs these lines via
+ * `sh -c` with cwd = worktree root, so the substitution happens at the
+ * right moment in the right place. */
 export function buildExecLine(filename: string): string {
   if (!MSG_FILENAME_RE.test(filename)) {
     throw new Error(`unsafe message filename: ${filename}`);
@@ -91,10 +91,10 @@ export function buildExecLine(filename: string): string {
 
 const OWN_EXEC_RE = /^exec git commit --amend -F "\$\(git rev-parse --git-path 'rebase-merge\/(rb-msg-[0-9a-f]{4,40}-\d+)'\)"$/;
 
-/** Vouwt door ons geïnjecteerde amend-regels terug in de voorafgaande
- * action-entry (als editedMessage-vlag). `isKnown` beslist of de host het
- * message-bestand daadwerkelijk beheert — onbekende regels blijven raw,
- * zodat handgemaakte lookalikes nooit als de onze behandeld worden. */
+/** Folds amend lines injected by us back into the preceding
+ * action entry (as editedMessage flag). `isKnown` decides whether the host
+ * actually manages the message file; unknown lines stay raw,
+ * so hand-made lookalikes are never treated as ours. */
 export function foldOwnExecLines(
   entries: TodoEntry[],
   isKnown: (filename: string) => boolean,
@@ -117,8 +117,8 @@ export function serializeTodo(
   trailer: string,
   execFor?: (entry: TodoEntry, index: number) => string | undefined,
 ): string {
-  // Newlines in velden zouden extra todo-regels injecteren die git uitvoert;
-  // plat slaan naar spaties, wat er ook binnenkomt.
+  // Newlines in fields would inject extra todo lines that git executes;
+  // flatten to spaces, whatever comes in.
   const flatten = (s: string) => s.replace(/[\r\n]+/g, ' ').replace(/[\x00-\x08\x0b-\x1f\x7f]/g, '');
   const lines: string[] = [];
   entries.forEach((e, i) => {
@@ -137,7 +137,7 @@ export function serializeTodo(
   return out;
 }
 
-/** Alles uitcommentariëren: git ziet een lege todo en breekt de rebase af. */
+/** Comment everything out: git sees an empty todo and aborts the rebase. */
 export function abortTodo(text: string): string {
   return text
     .split('\n')

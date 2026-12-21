@@ -1,6 +1,6 @@
-// Alle git-toegang: execFile (geen shell), NUL-gescheiden formaten, en een
-// per-SHA cache voor commit details. Geen vscode-import zodat dit los
-// testbaar blijft.
+// All git access: execFile (no shell), NUL-separated formats, and a
+// per-SHA cache for commit details. No vscode import, so this stays
+// testable on its own.
 
 import { execFile } from 'node:child_process';
 import { readFile, realpath } from 'node:fs/promises';
@@ -42,10 +42,10 @@ async function rootCandidates(gitDir: string): Promise<string[]> {
   return resolved;
 }
 
-/** Kandidaat-startpunten voor `rebase -i`: de huidige branch tot aan de
- * merge-base met origin's default branch (de natuurlijke rebase-scope),
- * met de laatste `limit` commits als fallback wanneer die niet bepaalbaar
- * of leeg is (geen remote, of we staan óp de default branch). */
+/** Candidate starting points for `rebase -i`: the current branch down to the
+ * merge-base with origin's default branch (the natural rebase scope),
+ * falling back to the last `limit` commits when that cannot be determined
+ * or is empty (no remote, or we are on the default branch). */
 export async function listRebaseCandidates(root: string, limit = 50): Promise<CommitRecord[]> {
   let range = 'HEAD';
   try {
@@ -53,11 +53,11 @@ export async function listRebaseCandidates(root: string, limit = 50): Promise<Co
     if (def && (await git(['rev-list', '--count', `${def}..HEAD`], root)).trim() !== '0') {
       range = `${def}..HEAD`;
     }
-  } catch { /* geen remote default branch: val terug op de limiet */ }
+  } catch { /* no remote default branch: fall back to the limit */ }
   return parseCommitRecords(await git(['log', `--format=${COMMIT_FORMAT}`, '-n', String(limit), range], root));
 }
 
-/** Absoluut pad naar de todo van een al lopende interactive rebase, anders undefined. */
+/** Absolute path to the todo of an already running interactive rebase, otherwise undefined. */
 export async function activeRebaseTodoPath(root: string): Promise<string | undefined> {
   const gitDir = (await git(['rev-parse', '--absolute-git-dir'], root)).trim();
   const todo = path.join(gitDir, 'rebase-merge', 'git-rebase-todo');
@@ -69,8 +69,8 @@ export async function activeRebaseTodoPath(root: string): Promise<string | undef
   }
 }
 
-/** True bij staged of unstaged wijzigingen. Untracked files blokkeren een
- * rebase niet en tellen dus niet mee (-uno). */
+/** True for staged or unstaged changes. Untracked files do not block a
+ * rebase, so they do not count (-uno). */
 export async function workingTreeDirty(root: string): Promise<boolean> {
   return (await git(['status', '--porcelain', '-uno'], root)).trim() !== '';
 }
@@ -107,13 +107,13 @@ export class GitService {
     throw new Error(`${rebaseDir} does not belong to a repository on this machine; not opening it.`);
   }
 
-  /** Branch + onto uit de rebase-merge state-bestanden die naast de todo liggen. */
+  /** Branch + onto from the rebase-merge state files next to the todo. */
   async repoInfo(): Promise<RepoInfo> {
     const info: RepoInfo = { root: this.repoRoot };
     try {
       const headName = (await readFile(path.join(this.rebaseDir, 'head-name'), 'utf8')).trim();
       info.branch = headName.replace(/^refs\/heads\//, '');
-    } catch { /* detached of ontbrekend state-bestand: geen branchnaam tonen */ }
+    } catch { /* detached or missing state file: show no branch name */ }
     info.commitUrlBase = await this.commitUrlBase();
     try {
       const onto = (await readFile(path.join(this.rebaseDir, 'onto'), 'utf8')).trim();
@@ -122,13 +122,13 @@ export class GitService {
       ))[0];
       info.onto = record.shortSha;
       info.ontoSubject = record.subject;
-    } catch { /* onto is puur informatief */ }
+    } catch { /* onto is purely informational */ }
     return info;
   }
 
-  /** Absoluut pad voor een message-edit-bestand in de rebase-merge map.
-   * Die map leeft precies zo lang als de rebase (git ruimt 'm op bij
-   * afronden én abort) en overleeft conflict-pauzes. */
+  /** Absolute path for a message-edit file in the rebase-merge folder.
+   * That folder lives exactly as long as the rebase (git removes it on
+   * finish and on abort) and survives conflict pauses. */
   messageFilePath(filename: string): string {
     if (!/^rb-msg-[0-9a-f]{4,40}-\d+$/.test(filename)) {
       throw new Error(`unsafe message filename: ${filename}`);
@@ -136,7 +136,7 @@ export class GitService {
     return path.join(this.rebaseDir, filename);
   }
 
-  /** Batch: metadata voor alle sha's in één git-aanroep (zonder file stats). */
+  /** Batch: metadata for all shas in one git call (without file stats). */
   async commitMeta(shas: string[]): Promise<Map<string, CommitDetails>> {
     const out = new Map<string, CommitDetails>();
     if (shas.length === 0) return out;
@@ -146,25 +146,25 @@ export class GitService {
         ['show', '--no-patch', `--format=${COMMIT_FORMAT}`, '--end-of-options', ...shas], this.repoRoot,
       ));
       for (let i = 0; i < records.length; i++) {
-        // Map op de sha zoals die in de todo staat (meestal verkort).
+        // Map on the sha as it appears in the todo (usually abbreviated).
         out.set(shas[i] ?? records[i].sha, { ...records[i], files: [] });
       }
     } catch {
-      // Eén onvindbare sha laat de batch falen; val terug op per-sha zodat de
-      // rest van de lijst gewoon metadata krijgt.
+      // One unfindable sha makes the batch fail; fall back to per-sha so the
+      // rest of the list still gets metadata.
       for (const sha of shas) {
         try {
           const record = parseCommitRecords(await git(
             ['show', '--no-patch', `--format=${COMMIT_FORMAT}`, '--end-of-options', sha], this.repoRoot,
           ))[0];
           if (record) out.set(sha, { ...record, files: [] });
-        } catch { /* rij toont dan alleen de todo-regel */ }
+        } catch { /* the row then shows only the todo line */ }
       }
     }
     return out;
   }
 
-  /** Volledige details inclusief file changes; gecachet per sha. */
+  /** Full details including file changes; cached per sha. */
   async commitDetails(sha: string): Promise<CommitDetails> {
     const cached = this.detailsCache.get(sha);
     if (cached) return cached;
@@ -182,8 +182,8 @@ export class GitService {
     return details;
   }
 
-  /** Web-URL-prefix voor commit-pagina's op origin (GitHub/Gitea/GitLab
-   * delen het /commit/-pad). Undefined zonder bruikbare remote. */
+  /** Web URL prefix for commit pages on origin (GitHub/Gitea/GitLab
+   * share the /commit/ path). Undefined without a usable remote. */
   private async commitUrlBase(): Promise<string | undefined> {
     try {
       const remote = (await git(['remote', 'get-url', 'origin'], this.repoRoot)).trim();
@@ -193,12 +193,12 @@ export class GitService {
       }
       const match = ssh.exec(remote);
       if (match) return `https://${match[1].replace(/:\d+$/, '')}/${match[2]}/commit/`;
-    } catch { /* geen remote: link verbergen */ }
+    } catch { /* no remote: hide the link */ }
     return undefined;
   }
 
-  /** Bestandsinhoud op een bepaalde revisie; lege string voor niet-bestaande
-   * kanten (added files, root commits). */
+  /** File content at a given revision; empty string for non-existent
+   * sides (added files, root commits). */
   async fileAt(rev: string, filePath: string): Promise<string> {
     try {
       return await git(['show', '--end-of-options', `${rev}:${filePath}`], this.repoRoot);

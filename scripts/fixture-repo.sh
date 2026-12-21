@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Genereert een wegwerp-repo met 8 commits + branch om Rebaser handmatig te
-# testen: cd "$(scripts/fixture-repo.sh)" && git rebase -i main
+# Generates a throwaway repo with 8 commits + a branch to test Rebaser
+# manually: cd "$(scripts/fixture-repo.sh)" && git rebase -i main
 set -euo pipefail
 
 dir="$(mktemp -d /tmp/rebase-buddy-fixture.XXXXXX)"

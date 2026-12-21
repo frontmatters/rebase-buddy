@@ -1,6 +1,6 @@
-// Webview UI: commit-lijst + detail-paneel. Vanilla DOM zonder innerHTML:
-// alle tekst gaat via textContent, dus XSS-veilig by construction. Elke
-// mutatie gaat als volledige entry-lijst terug naar de extension host.
+// Webview UI: commit list + detail panel. Vanilla DOM without innerHTML:
+// all text goes through textContent, so XSS-safe by construction. Every
+// mutation goes back to the extension host as the full entry list.
 
 import type {
   ActionEntry, CommitDetails, FileChange, FromWebview, RepoInfo, ToWebview, TodoAction, TodoEntry,
@@ -30,8 +30,8 @@ const DETAILS_MAX = 640;
 
 let entries: TodoEntry[] = [];
 let repo: RepoInfo | undefined;
-let selected = -1;          // anchor: bepaalt het detail-paneel
-let lead = -1;              // focus-einde voor shift-bereiken
+let selected = -1;          // anchor: determines the detail panel
+let lead = -1;              // focus end for shift ranges
 let selectedSet = new Set<number>();
 let dragFrom = -1;
 let abortArmed = false;
@@ -103,9 +103,9 @@ function startEdit(index: number): void {
   area?.setSelectionRange(0, 0);
 }
 
-/* Squash/fixup smelt in de vorige commit (in todo-volgorde); drops vallen
- * weg als doelwit. Zonder eerder niet-gedropt commit is de actie ongeldig
- * en zou git afbreken met "cannot 'squash' without a previous commit". */
+/* Squash/fixup melds into the previous commit (in todo order); drops are
+ * skipped as a target. Without an earlier non-dropped commit the action is invalid
+ * and git would abort with "cannot 'squash' without a previous commit". */
 function hasMeldTarget(index: number): boolean {
   for (let j = 0; j < index; j++) {
     const e = entries[j];
@@ -128,7 +128,7 @@ function firstInvalidMeld(): number {
 const app = document.getElementById('app')!;
 document.documentElement.style.setProperty('--details-w', `${detailsW}px`);
 
-// ---------- DOM helpers (geen innerHTML) ----------
+// ---------- DOM helpers (no innerHTML) ----------
 
 type Child = Node | string | null | undefined;
 
@@ -186,7 +186,7 @@ function relativeDate(iso: string): string {
   return `${Math.round(months / 12)}y`;
 }
 
-// ---------- custom action-menu ----------
+// ---------- custom action menu ----------
 
 let menuEl: HTMLElement | null = null;
 let menuAnchor: HTMLElement | null = null;
@@ -245,7 +245,7 @@ function openActionMenu(index: number, anchor: HTMLElement): void {
   });
 
   const rect = anchor.getBoundingClientRect();
-  // Compact menu: nooit smaller dan de knop waar het uit openklapt.
+  // Compact menu: never narrower than the button it opens from.
   if (!showActionHints) menu.style.minWidth = `${rect.width}px`;
   menu.style.left = `${rect.left}px`;
   menu.style.top = `${rect.bottom + 2}px`;
@@ -341,7 +341,7 @@ function panes(): HTMLElement {
   const order = entries.map((_, i) => i);
   if (newestFirst) order.reverse();
   const base = showBaseCommit && repo?.onto ? baseRow() : null;
-  // Newest-first: basis onderaan (fundament); oldest-first: basis bovenaan.
+  // Newest-first: base at the bottom (foundation); oldest-first: base at the top.
   if (base && !newestFirst) list.append(base);
   for (const i of order) list.append(row(entries[i], i));
   if (base && newestFirst) list.append(base);
@@ -404,10 +404,10 @@ function baseRow(): HTMLElement {
   );
   node.title = 'The commit your rebase is applied onto (read-only)';
 
-  // De basis is geen commit, maar wél een geldig drop-doel: erop droppen legt
-  // het gesleepte blok op de oudste positie (direct bovenop de base). Zonder
-  // dit is die onderste plek onbereikbaar, want de dropline voegt altijd
-  // vóór een rij in.
+  // The base is not a commit, but it is a valid drop target: dropping on it puts
+  // the dragged block at the oldest position (directly on top of the base). Without
+  // this that bottom spot is unreachable, because the drop line always inserts
+  // before a row.
   node.addEventListener('dragover', (e) => {
     if (dragFrom < 0) return;
     e.preventDefault();
@@ -450,7 +450,7 @@ function row(entry: TodoEntry, i: number): HTMLElement {
     actionBtn.setAttribute('aria-label', `Action: ${entry.action}`);
     actionBtn.addEventListener('click', (e) => {
       e.stopPropagation();
-      if (selected !== i) select(i); // re-rendert; anchor daarna opnieuw opzoeken
+      if (selected !== i) select(i); // re-renders; look up the anchor again afterwards
       const anchor = document.querySelector<HTMLElement>(`.row[data-i="${i}"] .action`) ?? actionBtn;
       openActionMenu(i, anchor);
     });
@@ -509,8 +509,8 @@ function row(entry: TodoEntry, i: number): HTMLElement {
       rangeSelect(i);
       return;
     }
-    // Een klik op een commit is een expliciete details-intentie: heropen het
-    // paneel als het dicht was (pijltjes-navigatie doet dat bewust niet).
+    // A click on a commit is an explicit details intent: reopen the
+    // panel if it was closed (arrow navigation deliberately does not).
     if (!detailsOpen) {
       detailsOpen = true;
       saveState();
@@ -676,7 +676,7 @@ function messageEditor(entry: ActionEntry, meta: CommitDetails): HTMLElement {
   area.value = initial;
   area.rows = 1;
   area.spellcheck = false;
-  // Auto-fit: krimp naar de inhoud en groei mee tijdens het typen.
+  // Auto-fit: shrink to the content and grow while typing.
   const autosize = () => {
     area.style.height = 'auto';
     area.style.height = `${Math.min(area.scrollHeight + 2, window.innerHeight * 0.5)}px`;
@@ -761,7 +761,7 @@ function statusbar(): HTMLElement {
   );
 }
 
-// ---------- state-mutaties ----------
+// ---------- state mutations ----------
 
 function select(i: number): void {
   if (editingIndex !== null && editingIndex !== i) editingIndex = null;
@@ -774,14 +774,14 @@ function select(i: number): void {
 }
 
 function setAction(i: number, action: TodoAction): void {
-  // Hoort de rij bij de actieve selectie, dan geldt de actie voor allemaal.
+  // If the row belongs to the active selection, the action applies to all of it.
   const targets = selectedSet.size > 1 && selectedSet.has(i) ? Array.from(selectedSet) : [i];
   let changed = false;
   for (const idx of targets) {
     const entry = entries[idx];
     if (entry?.kind !== 'action') continue;
-    // Enkele rij: harde guard zoals voorheen. Bij een multi-apply laten we de
-    // zichtbare invalid-state + geblokkeerde Start het uitleggen.
+    // Single row: hard guard as before. For a multi-apply we let the
+    // visible invalid state + blocked Start explain it.
     if (targets.length === 1 && (action === 'squash' || action === 'fixup') && !hasMeldTarget(idx)) return;
     entry.action = action;
     if (action !== 'fixup') delete entry.flag;
@@ -792,11 +792,11 @@ function setAction(i: number, action: TodoAction): void {
   sync();
 }
 
-/** Commit een gewenste VIEW-volgorde (objecten, boven→onder) naar entries.
- * entries is altijd canoniek (oldest-first), dus bij newest-first draaien we
- * de view om. Selectie en anchor volgen de verplaatste objecten by identity. */
+/** Commit a desired VIEW order (objects, top→bottom) to entries.
+ * entries is always canonical (oldest-first), so for newest-first we reverse
+ * the view. Selection and anchor follow the moved objects by identity. */
 function commitView(viewObjs: TodoEntry[], movedObjs: TodoEntry[]): void {
-  editingIndex = null; // canonieke indices verschuiven; een open edit zou stale zijn
+  editingIndex = null; // canonical indices shift; an open edit would be stale
   entries = newestFirst ? viewObjs.slice().reverse() : viewObjs.slice();
   selectedSet = new Set(movedObjs.map((o) => entries.indexOf(o)));
   selected = entries.indexOf(movedObjs[0]);
@@ -804,8 +804,8 @@ function commitView(viewObjs: TodoEntry[], movedObjs: TodoEntry[]): void {
   sync();
 }
 
-/** Sleep-drop: verplaats de canonieke indices als blok, ingevoegd VÓÓR de
- * doelrij in weergave-volgorde (waar de dropline staat). */
+/** Drag-drop: move the canonical indices as a block, inserted BEFORE the
+ * target row in display order (where the drop line is). */
 function moveBlock(indices: number[], targetCanonical: number): void {
   const moveSet = new Set(indices.map((ci) => entries[ci]));
   const viewObjs = viewOrder().map((ci) => entries[ci]);
@@ -822,21 +822,21 @@ function move(from: number, to: number): void {
   moveBlock([from], to);
 }
 
-/** Leg het blok op de oudste positie: direct bovenop de base-commit (de
- * plek naast de base-rij, ongeacht weergave-richting). */
+/** Put the block at the oldest position: directly on top of the base commit (the
+ * spot next to the base row, regardless of display direction). */
 function moveToBase(indices: number[]): void {
   const moveSet = new Set(indices.map((ci) => entries[ci]));
   const viewObjs = viewOrder().map((ci) => entries[ci]);
   const moving = viewObjs.filter((o) => moveSet.has(o));
   const rest = viewObjs.filter((o) => !moveSet.has(o));
-  // De base staat aan het oudste eind van de weergave: onderaan in
-  // newest-first, bovenaan in oldest-first.
+  // The base is at the oldest end of the display: at the bottom in
+  // newest-first, at the top in oldest-first.
   if (newestFirst) rest.push(...moving);
   else rest.unshift(...moving);
   commitView(rest, moving);
 }
 
-/** ⌥↑/⌥↓: schuif de selectie één plek op in WEERGAVE-richting. */
+/** ⌥↑/⌥↓: move the selection one spot in DISPLAY direction. */
 function nudge(dir: -1 | 1): void {
   const viewObjs = viewOrder().map((ci) => entries[ci]);
   const moveSet = new Set(
@@ -848,7 +848,7 @@ function nudge(dir: -1 | 1): void {
   const firstPos = viewObjs.indexOf(moving[0]);
   const before = rest.filter((o) => viewObjs.indexOf(o) < firstPos).length;
   const insertAt = dir < 0 ? before - 1 : before + 1;
-  if (insertAt < 0 || insertAt > rest.length) return; // aan de rand
+  if (insertAt < 0 || insertAt > rest.length) return; // at the edge
   rest.splice(insertAt, 0, ...moving);
   commitView(rest, moving);
 }
@@ -859,8 +859,8 @@ function sync(): void {
 }
 
 document.addEventListener('keydown', (e) => {
-  if (menuEl) return; // het open menu handelt zijn eigen toetsen af
-  if (e.target instanceof HTMLTextAreaElement) return; // message-editor actief
+  if (menuEl) return; // the open menu handles its own keys
+  if (e.target instanceof HTMLTextAreaElement) return; // message editor active
   const action = ACTION_KEYS[e.key.toLowerCase()];
 
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') {
@@ -875,11 +875,11 @@ document.addEventListener('keydown', (e) => {
   }
 
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
-    // Pijltjes werken in beeld-volgorde; bij newest-first is canoniek omgekeerd.
+    // Arrows work in display order; for newest-first canonical is reversed.
     const delta = (e.key === 'ArrowUp' ? -1 : 1) * (newestFirst ? -1 : 1);
     e.preventDefault();
     if (e.altKey && selected >= 0) {
-      // Verplaats in WEERGAVE-richting; nudge() rekent zelf naar canoniek.
+      // Move in DISPLAY direction; nudge() converts to canonical itself.
       nudge(e.key === 'ArrowUp' ? -1 : 1);
     } else if (e.shiftKey && lead >= 0) {
       const next = Math.min(Math.max(lead + delta, 0), entries.length - 1);
@@ -901,7 +901,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
     case 'init': {
       entries = msg.entries;
       repo = msg.repo;
-      // Settings gelden als default; sessie-state (toggle/splitter) wint.
+      // Settings act as default; session state (toggle/splitter) wins.
       const state = vscode.getState?.();
       confirmAbort = msg.prefs.confirmAbort;
       showBaseCommit = msg.prefs.showBaseCommit;
@@ -933,7 +933,7 @@ window.addEventListener('message', (event: MessageEvent<ToWebview>) => {
       if (msg.details) {
         detailErrors.delete(msg.sha);
         const existing = details.get(msg.sha);
-        // Een latere payload zonder files mag een rijkere niet overschrijven.
+        // A later payload without files must not overwrite a richer one.
         if (!existing || msg.details.files.length > 0 || existing.files.length === 0) {
           details.set(msg.sha, msg.details);
         }
