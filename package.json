@@ -10,6 +10,12 @@
   "engines": {
     "vscode": "^1.85.0"
   },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "Rebase Buddy runs git in the repository it opens, so it waits until you trust the workspace."
+    }
+  },
   "icon": "icon.png",
   "repository": {
     "type": "git",
