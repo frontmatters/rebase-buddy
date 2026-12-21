@@ -7,8 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-21
+
+### Security
+
+- A cloned repository can no longer make the editor show another local repository. The
+  editor opens for any `rebase-merge/git-rebase-todo`, also a fake one a repository tracks;
+  it used to run git with that folder as its git directory. The repository is now found the
+  way git finds it, and the editor only opens when that is the folder the todo sits in.
+- The diff view reads only a commit (or its parent) and a path inside the repository.
+- An edited commit message is written with exclusive create, so a symlink placed in the way
+  makes the write fail instead of being followed.
+- The webview nonce comes from a cryptographic random source.
+- The extension declares that it does not run in untrusted workspaces.
+
+### Fixed
+
+- In a linked worktree the editor used the wrong folder as the repository root.
+
 ### Changed
 
+- Development tools updated (vitest 4, esbuild 0.28, vite 7); `npm audit` reports nothing.
+- Code comments are in English.
 - The sanitization gate no longer lists private names in the script itself: they come from
   denylists kept outside the repo (`git config sanitize.denylist`), and the gate fails
   without one. It now also checks file names, new commits (added lines, message, author and
@@ -208,7 +228,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Webview built without `innerHTML` (XSS-safe by construction) under a strict
   CSP with script nonce.
 
-[Unreleased]: https://github.com/frontmatters/rebase-buddy/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/frontmatters/rebase-buddy/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/frontmatters/rebase-buddy/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/frontmatters/rebase-buddy/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/frontmatters/rebase-buddy/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/frontmatters/rebase-buddy/compare/v0.6.0...v0.6.1
