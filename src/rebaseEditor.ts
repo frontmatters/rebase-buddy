@@ -42,7 +42,8 @@ export class RebaseEditorProvider implements vscode.CustomTextEditorProvider {
     document: vscode.TextDocument,
     panel: vscode.WebviewPanel,
   ): Promise<void> {
-    const service = await GitService.fromTodoPath(document.uri.fsPath);
+    const service = await GitService.fromTodoPath(
+      document.uri.fsPath, (vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath));
     this.services.set(service.repoRoot, service);
 
     panel.webview.options = {

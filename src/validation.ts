@@ -13,9 +13,10 @@ export function isValidRevision(rev: unknown): rev is string {
   return typeof rev === 'string' && /^[0-9a-f]{4,40}\^?$/i.test(rev);
 }
 
-/** A file path in a diff address: relative, inside the tree, no option shape. */
+/** A file path in a diff address: relative and inside the tree. A leading
+ * `-` is a legal file name: git gets `<rev>:<path>` after --end-of-options. */
 export function isSafeTreePath(file: unknown): file is string {
   if (typeof file !== 'string' || file === '' || file.includes('\0')) return false;
-  if (file.startsWith('-') || file.startsWith('/')) return false;
+  if (file.startsWith('/')) return false;
   return !file.split('/').includes('..');
 }

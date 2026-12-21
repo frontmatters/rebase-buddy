@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - In a linked worktree the editor used the wrong folder as the repository root.
+- A repository whose git directory lives elsewhere (`git init --separate-git-dir`) opens when
+  its folder is open in the workspace.
+- A diff of a file whose name starts with `-` showed no content.
 
 ### Changed
 

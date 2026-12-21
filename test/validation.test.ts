@@ -27,9 +27,10 @@ describe('isSafeTreePath', () => {
   it('accepts a relative path inside the tree', () => {
     expect(isSafeTreePath('src/a.ts')).toBe(true);
     expect(isSafeTreePath('docs/naïve file.md')).toBe(true);
+    expect(isSafeTreePath('-notes.md')).toBe(true);
   });
-  it('refuses option-like, absolute, escaping or NUL paths', () => {
-    for (const p of ['', '-p', '/etc/passwd', '../x', 'a/../../x', 'a\0b', 42]) {
+  it('refuses absolute, escaping or NUL paths', () => {
+    for (const p of ['', '/etc/passwd', '../x', 'a/../../x', 'a\0b', 42]) {
       expect(isSafeTreePath(p)).toBe(false);
     }
   });

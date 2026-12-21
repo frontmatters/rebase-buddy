@@ -11,9 +11,14 @@ import {
 import type { CommitRecord } from './gitParsers';
 import type { CommitDetails, RepoInfo } from './shared/messages';
 
+// Git finds the repository from cwd; a GIT_DIR or similar left in the
+// environment would point every call at one fixed repository instead.
+const GIT_ENV = Object.fromEntries(Object.entries(process.env).filter(([k]) =>
+  !['GIT_DIR', 'GIT_WORK_TREE', 'GIT_COMMON_DIR', 'GIT_CEILING_DIRECTORIES'].includes(k)));
+
 function git(args: string[], cwd: string): Promise<string> {
   return new Promise((resolve, reject) => {
-    execFile('git', args, { cwd, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
+    execFile('git', args, { cwd, env: GIT_ENV, maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) reject(new Error(stderr.trim() || err.message));
       else resolve(stdout);
     });
@@ -23,18 +28,24 @@ function git(args: string[], cwd: string): Promise<string> {
 /** Where the working tree of a git dir may be, read from plain files so git
  * never runs with a config from a folder that is not trusted yet. Every
  * candidate is verified by the caller. */
-async function rootCandidates(gitDir: string): Promise<string[]> {
-  const candidates = [path.dirname(gitDir)];
+async function rootCandidates(gitDir: string, trustedRoots: string[]): Promise<string[]> {
+  const fromFiles: string[] = [];
   try {
     // A linked worktree: `gitdir` holds the path of the worktree's `.git` file.
-    candidates.push(path.dirname((await readFile(path.join(gitDir, 'gitdir'), 'utf8')).trim()));
+    fromFiles.push(path.dirname((await readFile(path.join(gitDir, 'gitdir'), 'utf8')).trim()));
   } catch { /* not a linked worktree */ }
   try {
     // A submodule: `core.worktree` in its config, relative to the git dir.
     const config = await readFile(path.join(gitDir, 'config'), 'utf8');
     const worktree = /^\s*worktree\s*=\s*(.+?)\s*$/im.exec(config)?.[1];
-    if (worktree) candidates.push(path.resolve(gitDir, worktree));
+    if (worktree) fromFiles.push(path.resolve(gitDir, worktree));
   } catch { /* no config */ }
+  // These paths come from files that may be fake: never touch a network mount
+  // they name (macOS mounts /net/<host> on first access).
+  const local = fromFiles.filter((c) => !/^\/(net|Network)(\/|$)/.test(c));
+  // The workspace folders the user opened: they cover a repository whose git dir
+  // lives elsewhere (`git init --separate-git-dir`). Verified like the others.
+  const candidates = [path.dirname(gitDir), ...local, ...trustedRoots];
   const resolved: string[] = [];
   for (const c of candidates) {
     try { resolved.push(await realpath(c)); } catch { /* does not exist */ }
@@ -90,11 +101,11 @@ export class GitService {
    * finding the repository from that root on its own, reports this very git
    * dir. Candidates: the parent of a plain `.git`, the `gitdir` pointer of a
    * linked worktree, and the `core.worktree` of a submodule. */
-  static async fromTodoPath(todoPath: string): Promise<GitService> {
+  static async fromTodoPath(todoPath: string, trustedRoots: string[] = []): Promise<GitService> {
     const rebaseDir = path.dirname(todoPath);
     const gitDir = await realpath(path.dirname(rebaseDir));
 
-    for (const candidate of await rootCandidates(gitDir)) {
+    for (const candidate of await rootCandidates(gitDir, trustedRoots)) {
       // Inside the git dir itself, git would take the folder for a bare repository.
       if (candidate === gitDir || candidate.startsWith(gitDir + path.sep)) continue;
       try {

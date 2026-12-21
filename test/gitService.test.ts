@@ -112,6 +112,29 @@ describe('GitService.fromTodoPath', () => {
     rmSync(sub, { recursive: true, force: true });
   });
 
+  it('finds a repository whose git dir lives elsewhere, given its workspace folder', async () => {
+    const work = realpathSync(mkdtempSync(path.join(tmpdir(), 'rb-sep-')));
+    const store = realpathSync(mkdtempSync(path.join(tmpdir(), 'rb-sep-store-')));
+    git(['init', '-q', '-b', 'main', '--separate-git-dir', path.join(store, 'g'), work], tmpdir());
+    const todo = fakeRebase(path.join(store, 'g'));
+    await expect(GitService.fromTodoPath(todo)).rejects.toThrow();
+    expect((await GitService.fromTodoPath(todo, [work])).repoRoot).toBe(work);
+    rmSync(work, { recursive: true, force: true });
+    rmSync(store, { recursive: true, force: true });
+  });
+
+  it('does not take a workspace folder for a different repository', async () => {
+    const other = realpathSync(mkdtempSync(path.join(tmpdir(), 'rb-ws-')));
+    git(['init', '-q', '-b', 'main'], other);
+    const evil = path.join(repo, 'evil2');
+    for (const d of ['objects', 'refs']) mkdirSync(path.join(evil, d), { recursive: true });
+    writeFileSync(path.join(evil, 'HEAD'), 'ref: refs/heads/main\n');
+    const todo = fakeRebase(evil);
+    await expect(GitService.fromTodoPath(todo, [other, repo])).rejects.toThrow();
+    rmSync(evil, { recursive: true, force: true });
+    rmSync(other, { recursive: true, force: true });
+  });
+
   it('refuses a fake git dir that a cloned repository tracks', async () => {
     // The "other" repository the fake folder points at: it must never be read.
     const other = realpathSync(mkdtempSync(path.join(tmpdir(), 'rb-other-')));
